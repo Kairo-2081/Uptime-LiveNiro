@@ -1,0 +1,27 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keeper decisions
+        run: python3 -m unittest discover -s tests -v
+      - name: Shell scripts
+        run: shellcheck wsl/*.sh
+      - name: Keeper runs against a real Docker
+        run: |
+          set -a; KEEPER_STATE_DIR=$RUNNER_TEMP/keeper; KEEPER_UPDATE_AT=""; set +a
+          python3 keeper/keeper.py check | tee out.txt
+          grep -q "^Docker             yes" out.txt
+      - name: PowerShell installer parses
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/windows/install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors; exit 1 }

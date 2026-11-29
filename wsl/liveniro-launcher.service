@@ -1,0 +1,18 @@
+[Unit]
+Description=LiveNiro Run live launcher
+Documentation=https://github.com/Kairo-2081/LiveNiro#run-live
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+User=@USER@
+WorkingDirectory=@DIR@/live
+EnvironmentFile=/etc/liveniro-keeper.env
+ExecStart=/usr/bin/python3 launcher.py
+Restart=always
+RestartSec=5
+# Sessions are containers; stopping the launcher leaves them to its next start, which cleans up.
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

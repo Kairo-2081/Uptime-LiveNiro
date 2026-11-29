@@ -1,0 +1,52 @@
+# Checks the Run live launcher from outside every 15 minutes. When it stops answering,
+# it opens an issue (GitHub emails you); when it answers again, it closes the issue.
+# Set the address in Settings > Secrets and variables > Actions > Variables > LIVE_URL.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency: uptime
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      LIVE_URL: ${{ vars.LIVE_URL || 'https://desktop-k2o54k0.tail3a969c.ts.net' }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Ask the launcher
+        id: ping
+        run: |
+          up=false
+          for i in 1 2 3; do
+            if curl -sf --max-time 20 "$LIVE_URL/healthz" >/dev/null; then up=true; break; fi
+            sleep 20
+          done
+          echo "up=$up" >>"$GITHUB_OUTPUT"
+          echo "Run live is $([ "$up" = true ] && echo online || echo OFFLINE): $LIVE_URL"
+      - name: Open or close the offline issue
+        run: |
+          gh label create offline --color EF6F5E --description "Run live is not answering" --force >/dev/null
+          open="$(gh issue list --label offline --state open --json number --jq '.[0].number')"
+          when="$(TZ=Asia/Dhaka date '+%d %b %H:%M')"
+          if [ "${{ steps.ping.outputs.up }}" = true ]; then
+            [ -n "$open" ] && gh issue close "$open" --comment "Back online at $when (Dhaka)."
+          elif [ -z "$open" ]; then
+            gh issue create --label offline --title "Run live is offline" --body "$(cat <<EOF
+          $LIVE_URL/healthz stopped answering at $when (Dhaka), three tries in a row.
+
+          Most likely the laptop is asleep, off, or offline. If it is on, check in Ubuntu:
+
+              liveniro-keeper status
+
+          This issue closes itself when the launcher answers again.
+          EOF
+          )"
+          fi
