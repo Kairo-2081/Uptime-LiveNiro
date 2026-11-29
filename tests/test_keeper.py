@@ -150,6 +150,15 @@ class Keep(unittest.TestCase):
             again = keeper.Keeper(env, run, lambda url, timeout=0: False)
             self.assertEqual(again.journal[-1]["what"], "start_launcher")   # saved to disk
 
+    def test_check_works_without_write_access(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.chmod(d, 0o555)   # like /var/lib/liveniro-keeper for a normal user
+            env = dict(ENV, KEEPER_STATE_DIR=d, PUBLIC_URL="")
+            run = lambda *cmd, timeout=0: (0, "active")
+            obs, actions = keeper.Keeper(env, run, lambda url, timeout=0: True).round(fix=False)
+            self.assertTrue(obs["local"])
+            self.assertEqual(os.listdir(d), [])   # a check leaves nothing behind
+
 
 if __name__ == "__main__":
     unittest.main()

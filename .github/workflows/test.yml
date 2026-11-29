@@ -19,6 +19,10 @@ jobs:
           set -a; KEEPER_STATE_DIR=$RUNNER_TEMP/keeper; KEEPER_UPDATE_AT=""; set +a
           python3 keeper/keeper.py check | tee out.txt
           grep -q "^Docker             yes" out.txt
+      - name: Check works for a normal user (state folder owned by root)
+        run: |
+          sudo install -d -m 0755 -o root /var/lib/liveniro-keeper
+          KEEPER_UPDATE_AT="" python3 keeper/keeper.py check | grep -q "^Docker             yes"
       - name: PowerShell installer parses
         shell: pwsh
         run: |

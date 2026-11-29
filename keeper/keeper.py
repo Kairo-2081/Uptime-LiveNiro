@@ -229,7 +229,10 @@ class Keeper:
         self.dir = setting("KEEPER_STATE_DIR", env)
         self.memory = {}
         self.journal = deque(maxlen=200)
-        os.makedirs(self.dir, exist_ok=True)
+        try:
+            os.makedirs(self.dir, exist_ok=True)
+        except OSError:
+            pass   # a read-only look (check, status) as a normal user
         try:
             with open(os.path.join(self.dir, "state.json")) as f:
                 saved = json.load(f)
@@ -261,15 +264,19 @@ class Keeper:
                 self.memory.pop("last_wait", None)
                 code, out = act(action, reason, self.memory, self.run, self.env)
                 self.note(action, f"{reason} -> {out[-300:] if out else 'done'}", ok=code == 0)
-        self.save(obs, actions)
+        if fix:   # a check only looks: it changes nothing, not even the saved state
+            self.save(obs, actions)
         return obs, actions
 
     def save(self, obs, actions):
         data = {"last": obs, "planned": actions, "memory": self.memory, "journal": list(self.journal)}
         tmp = os.path.join(self.dir, "state.json.tmp")
-        with open(tmp, "w") as f:
-            json.dump(data, f, indent=1)
-        os.replace(tmp, os.path.join(self.dir, "state.json"))
+        try:
+            with open(tmp, "w") as f:
+                json.dump(data, f, indent=1)
+            os.replace(tmp, os.path.join(self.dir, "state.json"))
+        except OSError as e:
+            print(f"[keeper] couldn't save the state: {e}", flush=True)
 
     def forever(self):
         self.note("start", f"checking every {setting('KEEPER_EVERY', self.env)}s")
