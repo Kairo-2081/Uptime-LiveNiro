@@ -176,6 +176,19 @@ def tailscale_cmd(run=sh):
     return None
 
 
+def as_owner(path):
+    """Run as the folder's owner: git refuses a repo owned by someone else, and files
+    pulled as root would end up owned by root in the user's checkout."""
+    try:
+        import pwd
+        owner = pwd.getpwuid(os.stat(path).st_uid).pw_name
+    except (KeyError, OSError, ImportError):
+        return []
+    if os.geteuid() != 0 or owner == "root":
+        return []
+    return ["runuser", "-u", owner, "--"]
+
+
 def act(action, reason, memory, run=sh, env=None, log=print):
     unit = setting("KEEPER_LAUNCHER_UNIT", env)
     now = time.time()
@@ -204,19 +217,25 @@ def act(action, reason, memory, run=sh, env=None, log=print):
         memory["last_update"] = datetime.fromtimestamp(now).strftime("%Y-%m-%d")
         d = setting("LIVENIRO_DIR", env)
         changed = []
+        problems = []
         if d and os.path.isdir(os.path.join(d, ".git")):
-            _, before = run("git", "-C", d, "rev-parse", "HEAD")
-            code, out = run("git", "-C", d, "pull", "--ff-only", timeout=180)
-            _, after = run("git", "-C", d, "rev-parse", "HEAD")
-            if code == 0 and before != after:
+            git = as_owner(d) + ["git", "-C", d]
+            _, before = run(*git, "rev-parse", "HEAD")
+            code, out = run(*git, "pull", "--ff-only", timeout=180)
+            _, after = run(*git, "rev-parse", "HEAD")
+            if code != 0:
+                problems.append("LiveNiro code not updated: " + (out.splitlines() or ["?"])[-1])
+            elif before != after:
                 changed.append("LiveNiro code")
         code, out = run("docker", "pull", setting("LIVE_IMAGE", env), timeout=1800)
         if code == 0 and "Downloaded newer image" in out:
             changed.append("live image")
         if changed:
             run("systemctl", "restart", unit, timeout=60)
-            return 0, "updated " + " and ".join(changed) + "; launcher restarted"
-        return 0, "already up to date"
+        said = ("updated " + " and ".join(changed) + "; launcher restarted") if changed else "already up to date"
+        if problems:
+            return 1, "; ".join([said] + problems)
+        return 0, said
     return 0, reason   # wait
 
 
