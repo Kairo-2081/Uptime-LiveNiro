@@ -1,0 +1,11 @@
+[Unit]
+Description=LiveNiro Keeper: keeps the Run live launcher up
+After=docker.service liveniro-launcher.service
+
+[Service]
+ExecStart=/usr/local/bin/liveniro-keeper run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
