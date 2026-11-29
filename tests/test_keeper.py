@@ -101,6 +101,24 @@ class Act(unittest.TestCase):
         self.assertTrue(any(c[:2] == ("systemctl", "restart") for c in self.calls))
         self.assertIn("last_update", mem)
 
+    def test_update_reports_a_failed_pull(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, ".git"))
+            env = dict(ENV, LIVENIRO_DIR=d)
+            run = self.fake({"pull": (1, "fatal: detected dubious ownership in repository"),
+                             "docker pull": (0, "Image is up to date")})
+            code, out = keeper.act("update", "daily", {}, run, env)
+            self.assertEqual(code, 1)
+            self.assertIn("LiveNiro code not updated: fatal: detected dubious ownership", out)
+
+    def test_git_runs_as_the_checkout_owner(self):
+        with tempfile.TemporaryDirectory() as d:
+            if os.geteuid() == 0:
+                os.chown(d, 65534, 65534)   # nobody
+                self.assertEqual(keeper.as_owner(d)[:2], ["runuser", "-u"])
+            else:
+                self.assertEqual(keeper.as_owner(d), [])
+
     def test_restarts_are_counted(self):
         mem = {}
         keeper.act("restart_launcher", "hung", mem, self.fake(), ENV)
