@@ -75,6 +75,23 @@ class Plan(unittest.TestCase):
         early = healthy(time=datetime(2026, 11, 29, 3, 0).timestamp())
         self.assertEqual(keeper.plan(early, {}, ENV), [])
 
+    def test_update_time_without_leading_zero(self):
+        env = dict(ENV, KEEPER_UPDATE_AT="4:00")
+        self.assertEqual(kinds(keeper.plan(healthy(), {}, env)), ["update"])          # noon
+        late = healthy(time=datetime(2026, 11, 29, 23, 30).timestamp())
+        self.assertEqual(kinds(keeper.plan(late, {}, env)), ["update"])
+        early = healthy(time=datetime(2026, 11, 29, 3, 59).timestamp())
+        self.assertEqual(keeper.plan(early, {}, env), [])
+
+    def test_bad_update_time_is_reported_not_ignored(self):
+        for bad in ("4am", "25:00", "04:7", "noon"):
+            acts = keeper.plan(healthy(), {}, dict(ENV, KEEPER_UPDATE_AT=bad))
+            self.assertEqual(kinds(acts), ["wait"], bad)
+            self.assertIn("KEEPER_UPDATE_AT", acts[0][1])
+
+    def test_empty_update_time_turns_updates_off(self):
+        self.assertEqual(keeper.plan(healthy(), {}, dict(ENV, KEEPER_UPDATE_AT="")), [])
+
 
 class Act(unittest.TestCase):
     def setUp(self):

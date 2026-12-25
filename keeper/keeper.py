@@ -113,6 +113,19 @@ def observe(run=sh, get=http_ok, now=time.time, env=None):
 
 # ---------------------------------------------------------------- decide
 
+def clock_minutes(text):
+    """Minutes after midnight for a time like "04:00" or "4:00"; None if it isn't one.
+
+    Comparing the clock as text breaks on a time without the leading zero: "4:00" is
+    after every "HH:MM" from "05:00" to "23:59", so the update would never come.
+    """
+    hours, sep, minutes = text.partition(":")
+    if not (sep and hours.isdigit() and minutes.isdigit() and len(minutes) == 2):
+        return None
+    h, m = int(hours), int(minutes)
+    return h * 60 + m if h < 24 and m < 60 else None
+
+
 def plan(obs, memory, env=None):
     """What to do about it: a list of (action, reason). Pure: it only reads obs and memory.
 
@@ -156,9 +169,13 @@ def plan(obs, memory, env=None):
     if obs["free_gb"] < float(setting("KEEPER_MIN_FREE_GB", env)):
         actions.append(("prune", f"only {obs['free_gb']} GB free"))
 
-    today = datetime.fromtimestamp(now).strftime("%Y-%m-%d")
-    at = setting("KEEPER_UPDATE_AT", env)
-    if at and datetime.fromtimestamp(now).strftime("%H:%M") >= at and memory.get("last_update") != today:
+    clock = datetime.fromtimestamp(now)
+    today = clock.strftime("%Y-%m-%d")
+    at = setting("KEEPER_UPDATE_AT", env).strip()
+    due = clock_minutes(at) if at else None
+    if at and due is None:
+        actions.append(("wait", f"KEEPER_UPDATE_AT={at!r} is not a time like 04:00, so daily updates are off"))
+    elif due is not None and clock.hour * 60 + clock.minute >= due and memory.get("last_update") != today:
         if running:
             actions.append(("wait", f"update due, but {len(running)} visitor(s) are playing"))
         else:
