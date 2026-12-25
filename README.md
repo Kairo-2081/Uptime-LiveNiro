@@ -116,7 +116,7 @@ run `sudo systemctl restart liveniro-launcher liveniro-keeper`.
 | `LIVENIRO_DIR` | `~/LiveNiro` | Your LiveNiro checkout |
 | `LIVE_PORT` | `8080` | The launcher's port |
 | `KEEPER_EVERY` | `60` | Seconds between checks |
-| `KEEPER_UPDATE_AT` | `04:00` | Daily update time; empty turns updates off |
+| `KEEPER_UPDATE_AT` | `04:00` | Daily update time (24-hour, `4:00` works too); empty turns updates off |
 | `KEEPER_MIN_FREE_GB` | `8` | Prune Docker leftovers below this |
 | `KEEPER_MAX_RESTARTS_PER_HOUR` | `6` | Restart budget before it stops trying and waits |
 | `KEEPER_PUBLIC_FAILS` | `3` | Failed public checks before the tunnel is reopened |
